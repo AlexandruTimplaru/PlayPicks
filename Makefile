@@ -1,4 +1,4 @@
-.PHONY: db api
+.PHONY: db api seed
 
 db:
 	@command -v systemctl >/dev/null && (systemctl is-active --quiet docker || sudo systemctl start docker) || true
@@ -10,3 +10,6 @@ db:
 
 api:
 	@cd backend && set -a && . ../.env && set +a && go run ./cmd/api
+	
+seed:
+	@cd backend && set -a && . ../.env && set +a && go run ./cmd/seed
