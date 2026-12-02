@@ -97,100 +97,79 @@ func (s *Store) usingTransaction(query string, callback func(statement *sql.Stmt
 	return transaction.Commit()
 }
 
-func (s *Store) AddGames(gameList []Game) error {
-	return s.usingTransaction(
-		"INSERT INTO games (id, name, slug, igdb_rating, release_date) VALUES ($1, $2, $3, $4, $5)",
-		func(statement *sql.Stmt) error {
-			for _, e := range gameList {
-				if _, err := statement.Exec(e.ID, e.Name, e.Slug, e.Rating, e.ReleaseDate); err != nil {
-					return err
-				}
+func (s *Store) insertAll[T any](query string, items []T, args func(T) []any) error {
+	return s.usingTransaction(query, func(stmt *sql.Stmt) error {
+		for _, it := range items {
+			if _, err := stmt.Exec(args(it)...); err != nil {
+				return err
 			}
-			return nil
-		},
-	)
+		}
+		return nil
+	})
+}
+
+func (s *Store) AddGames(gameList []Game) error {
+	return s.insertAll(
+		"INSERT INTO games (id, name, slug, igdb_rating, release_date) VALUES ($1, $2, $3, $4, $5)",
+		gameList,
+		func(g Game) []any { return []any{g.ID, g.Name, g.Slug, g.Rating, g.ReleaseDate} })
 }
 
 func (s *Store) AddArtworks(artworks []ImageData) error {
-	return s.usingTransaction("INSERT INTO artworks (id, height, width, igdb_image_id) VALUES ($1, $2, $3, $4)",
-		func(statement *sql.Stmt) error {
-			for _, e := range artworks {
-				if _, err := statement.Exec(e.ID, e.Height, e.Width, e.ImageId); err != nil {
-					return err
-				}
-			}
-			return nil
-		},
+	return s.insertAll("INSERT INTO artworks (id, height, width, igdb_image_id) VALUES ($1, $2, $3, $4)",
+		artworks,
+		func(img ImageData) []any { return []any{img.ID, img.Height, img.Width, img.ImageId} },
 	)
 }
 
 func (s *Store) AddGenres(genres []Genre) error {
-	return s.usingTransaction("INSERT INTO genres (id, name, slug) VALUES ($1, $2, $3)",
-		func(statement *sql.Stmt) error {
-			for _, e := range genres {
-				if _, err := statement.Exec(e.ID, e.Name, e.Slug); err != nil {
-					return err
-				}
-			}
-			return nil
-		},
+	return s.insertAll("INSERT INTO genres (id, name, slug) VALUES ($1, $2, $3)",
+		genres,
+		func(g Genre) []any { return []any{g.ID, g.Name, g.Slug} },
 	)
 }
 
 func (s *Store) AddCompanies(companies []Company) error {
-	return s.usingTransaction("INSERT INTO companies (id, name, slug) VALUES ($1, $2, $3)",
-		func(statement *sql.Stmt) error {
-			for _, e := range companies {
-				if _, err := statement.Exec(e.ID, e.Name, e.Slug); err != nil {
-					return err
-				}
-			}
-			return nil
-		},
-	)
-}
-
-func (s *Store) AddGameGenre(gameList []Game) error {
-	return s.usingTransaction("INSERT INTO game_genre (game_id, genre_id) VALUES ($1, $2)",
-		func(statement *sql.Stmt) error {
-			for _, game := range gameList {
-				for _, genreID := range game.Genres {
-					if _, err := statement.Exec(game.ID, genreID); err != nil {
-						return err
-					}
-				}
-			}
-			return nil
-		},
-	)
-
-}
-
-func (s *Store) AddGameArtwork(gameList []Game) error {
-	return s.usingTransaction("INSERT INTO game_artwork (game_id, artwork_id) VALUES ($1, $2)",
-		func(statement *sql.Stmt) error {
-			for _, game := range gameList {
-				for _, genreID := range game.Artworks {
-					if _, err := statement.Exec(game.ID, genreID); err != nil {
-						return err
-					}
-				}
-			}
-			return nil
-		},
+	return s.insertAll("INSERT INTO companies (id, name, slug) VALUES ($1, $2, $3)",
+		companies,
+		func(c Company) []any { return []any{c.ID, c.Name, c.Slug} },
 	)
 }
 
 func (s *Store) AddInvolvedCompanies(InvolvedCompaniesList []InvolvedCompany) error {
-	return s.usingTransaction("INSERT INTO involved_companies (game_id, company_id, developer, publisher, porting) VALUES ($1, $2, $3, $4, $5)",
-		func(statement *sql.Stmt) error {
-			for _, e := range InvolvedCompaniesList {
-				if _, err := statement.Exec(e.Game, e.Company, e.Developer, e.Publisher, e.Porting); err != nil {
-					return err
-				}
-			}
-			return nil
+	return s.insertAll("INSERT INTO involved_companies (game_id, company_id, developer, publisher, porting) VALUES ($1, $2, $3, $4, $5)",
+		InvolvedCompaniesList,
+		func(ic InvolvedCompany) []any {
+			return []any{ic.Game, ic.Company, ic.Developer, ic.Publisher, ic.Porting}
 		},
 	)
+}
 
+type GameLink struct{ GameID, OtherID int64 }
+
+func links(games []Game, ids func(Game) []int64) []GameLink {
+	var out []GameLink
+	for _, g := range games {
+		for _, id := range ids(g) {
+			out = append(out, GameLink{g.ID, id})
+		}
+	}
+	return out
+}
+
+func (s *Store) addLinks(query string, games []Game, ids func(Game) []int64) error {
+	return s.insertAll(query, links(games, ids),
+		func(l GameLink) []any { return []any{l.GameID, l.OtherID} })
+}
+
+func (s *Store) AddGameGenre(games []Game) error {
+	return s.addLinks(
+		"INSERT INTO game_genre (game_id, genre_id) VALUES ($1, $2)",
+		games, func(g Game) []int64 { return g.Genres })
+}
+
+func (s *Store) AddGameArtwork(games []Game) error {
+	return s.addLinks(
+		"INSERT INTO game_artwork (game_id, artwork_id) VALUES ($1, $2)",
+		games, func(g Game) []int64 { return g.Artworks })
 }
