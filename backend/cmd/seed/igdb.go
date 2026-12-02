@@ -132,7 +132,7 @@ func cached[T any](key string, load func() ([]T, error)) ([]T, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := json.Marshal(out)
+	data, err := json.MarshalIndent(out, "", "\t")
 	if err != nil {
 		return nil, err
 	}
