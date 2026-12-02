@@ -2,8 +2,10 @@ package main
 
 import (
 	"database/sql"
+	"fmt"
+	"os"
 
-	_ "github.com/glebarez/go-sqlite"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 type GameArt struct {
@@ -52,58 +54,15 @@ type Store struct {
 	db *sql.DB
 }
 
-const schema = `
-CREATE TABLE artworks (
-	id INTEGER PRIMARY KEY,
-	height INTEGER,
-	width INTEGER,
-	igdb_image_id TEXT
-);
+func GetDatabaseURL() string {
+	user := os.Getenv("POSTGRES_USER")
+	password := os.Getenv("POSTGRES_PASSWORD")
+	name := os.Getenv("POSTGRES_DB")
+	return fmt.Sprintf("postgres://%s:%s@localhost:5432/%s?sslmode=disable", user, password, name)
+}
 
-CREATE TABLE genres (
-	id INTEGER PRIMARY KEY,
-	name TEXT,
-	slug TEXT
-);
-
-CREATE TABLE companies (
-	id INTEGER PRIMARY KEY,
-	name TEXT,
-	slug TEXT
-);
-
-CREATE TABLE games (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    slug TEXT,
-    igdb_rating REAL,
-    release_date INTEGER
-);
-
-CREATE TABLE involved_companies (
-	game_id INTEGER REFERENCES games(id),
-	company_id INTEGER REFERENCES companies(id),
-	developer BOOLEAN,
-	publisher BOOLEAN,
-	porting BOOLEAN,
-	PRIMARY KEY (game_id, company_id)
-);
-
-CREATE TABLE game_artwork (
-	game_id INTEGER REFERENCES games(id),
-	artwork_id INTEGER REFERENCES artworks(id),
-	PRIMARY KEY (game_id, artwork_id)
-);
-
-CREATE TABLE game_genre (
-	game_id INTEGER REFERENCES games(id),
-	genre_id INTEGER REFERENCES genres(id),
-	PRIMARY KEY (game_id, genre_id)
-);
-`
-
-func CreateStore(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", path)
+func CreateStore() (*Store, error) {
+	db, err := sql.Open("pgx", GetDatabaseURL())
 	if err != nil {
 		return nil, err
 	}
@@ -112,10 +71,6 @@ func CreateStore(path string) (*Store, error) {
 		return nil, err
 	}
 
-	if _, err := db.Exec(schema); err != nil {
-		db.Close()
-		return nil, err
-	}
 	return &Store{db: db}, nil
 }
 
@@ -144,7 +99,7 @@ func (s *Store) usingTransaction(query string, callback func(statement *sql.Stmt
 
 func (s *Store) AddGames(gameList []Game) error {
 	return s.usingTransaction(
-		"INSERT INTO games (id, name, slug, igdb_rating, release_date) VALUES (?, ?, ?, ?, ?)",
+		"INSERT INTO games (id, name, slug, igdb_rating, release_date) VALUES ($1, $2, $3, $4, $5)",
 		func(statement *sql.Stmt) error {
 			for _, e := range gameList {
 				if _, err := statement.Exec(e.ID, e.Name, e.Slug, e.Rating, e.ReleaseDate); err != nil {
@@ -157,7 +112,7 @@ func (s *Store) AddGames(gameList []Game) error {
 }
 
 func (s *Store) AddArtworks(artworks []GameArt) error {
-	return s.usingTransaction("INSERT INTO artworks (id, height, width, igdb_image_id) VALUES (?, ?, ?, ?)",
+	return s.usingTransaction("INSERT INTO artworks (id, height, width, igdb_image_id) VALUES ($1, $2, $3, $4)",
 		func(statement *sql.Stmt) error {
 			for _, e := range artworks {
 				if _, err := statement.Exec(e.ID, e.Height, e.Width, e.ImageId); err != nil {
@@ -170,7 +125,7 @@ func (s *Store) AddArtworks(artworks []GameArt) error {
 }
 
 func (s *Store) AddGenres(genres []Genre) error {
-	return s.usingTransaction("INSERT INTO genres (id, name, slug) VALUES (?, ?, ?)",
+	return s.usingTransaction("INSERT INTO genres (id, name, slug) VALUES ($1, $2, $3)",
 		func(statement *sql.Stmt) error {
 			for _, e := range genres {
 				if _, err := statement.Exec(e.ID, e.Name, e.Slug); err != nil {
@@ -183,7 +138,7 @@ func (s *Store) AddGenres(genres []Genre) error {
 }
 
 func (s *Store) AddCompanies(companies []Company) error {
-	return s.usingTransaction("INSERT INTO companies (id, name, slug) VALUES (?, ?, ?)",
+	return s.usingTransaction("INSERT INTO companies (id, name, slug) VALUES ($1, $2, $3)",
 		func(statement *sql.Stmt) error {
 			for _, e := range companies {
 				if _, err := statement.Exec(e.ID, e.Name, e.Slug); err != nil {
@@ -196,7 +151,7 @@ func (s *Store) AddCompanies(companies []Company) error {
 }
 
 func (s *Store) AddGameGenre(gameList []Game) error {
-	return s.usingTransaction("INSERT INTO game_genre (game_id, genre_id) VALUES (?, ?)",
+	return s.usingTransaction("INSERT INTO game_genre (game_id, genre_id) VALUES ($1, $2)",
 		func(statement *sql.Stmt) error {
 			for _, game := range gameList {
 				for _, genreID := range game.Genres {
@@ -212,7 +167,7 @@ func (s *Store) AddGameGenre(gameList []Game) error {
 }
 
 func (s *Store) AddGameArtwork(gameList []Game) error {
-	return s.usingTransaction("INSERT INTO game_artwork (game_id, artwork_id) VALUES (?, ?)",
+	return s.usingTransaction("INSERT INTO game_artwork (game_id, artwork_id) VALUES ($1, $2)",
 		func(statement *sql.Stmt) error {
 			for _, game := range gameList {
 				for _, genreID := range game.Artworks {
@@ -227,7 +182,7 @@ func (s *Store) AddGameArtwork(gameList []Game) error {
 }
 
 func (s *Store) AddInvolvedCompanies(InvolvedCompaniesList []InvolvedCompany) error {
-	return s.usingTransaction("INSERT INTO involved_companies (game_id, company_id, developer, publisher, porting) VALUES (?, ?, ?, ?, ?)",
+	return s.usingTransaction("INSERT INTO involved_companies (game_id, company_id, developer, publisher, porting) VALUES ($1, $2, $3, $4, $5)",
 		func(statement *sql.Stmt) error {
 			for _, e := range InvolvedCompaniesList {
 				if _, err := statement.Exec(e.Game, e.Company, e.Developer, e.Publisher, e.Porting); err != nil {

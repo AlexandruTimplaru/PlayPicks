@@ -328,9 +328,27 @@ func CollectData() error {
 		return err
 	}
 
-	os.Remove("cache/seeding.sqlite")
-	os.MkdirAll("cache", 0775)
-	data, err := CreateStore("cache/seeding.sqlite")
+	known := make(map[int64]struct{}, len(ArtworksList))
+	for _, a := range ArtworksList {
+		known[a.ID] = struct{}{}
+	}
+
+	missing := 0
+	for i := range gameList {
+		kept := gameList[i].Artworks[:0]
+		for _, id := range gameList[i].Artworks {
+			if _, ok := known[id]; ok {
+				kept = append(kept, id)
+			} else {
+				missing++
+				fmt.Printf("game %d references unknown artwork %d", gameList[i].ID, id)
+			}
+		}
+		gameList[i].Artworks = kept
+	}
+	fmt.Printf("CollectData: dropped %d artwork references\n", missing)
+
+	data, err := CreateStore()
 	if err != nil {
 		return err
 	}
