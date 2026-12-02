@@ -8,7 +8,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-type GameArt struct {
+type ImageData struct {
 	ID      int64  `json:"id"`
 	Height  int    `json:"height"`
 	Width   int    `json:"width"`
@@ -111,7 +111,7 @@ func (s *Store) AddGames(gameList []Game) error {
 	)
 }
 
-func (s *Store) AddArtworks(artworks []GameArt) error {
+func (s *Store) AddArtworks(artworks []ImageData) error {
 	return s.usingTransaction("INSERT INTO artworks (id, height, width, igdb_image_id) VALUES ($1, $2, $3, $4)",
 		func(statement *sql.Stmt) error {
 			for _, e := range artworks {
