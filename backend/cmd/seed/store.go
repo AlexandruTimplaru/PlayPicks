@@ -27,6 +27,12 @@ type Company struct {
 	Slug string `json:"slug"`
 }
 
+type Platform struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
 type InvolvedCompany struct {
 	ID         int64 `json:"id"`
 	Company    int64 `json:"company"`
@@ -44,6 +50,7 @@ type Game struct {
 	Screenshots       []int64 `json:"screenshots"`
 	Genres            []int64 `json:"genres"`
 	InvolvedCompanies []int64 `json:"involved_companies"`
+	Platforms         []int64 `json:"platforms"`
 	Name              string  `json:"name"`
 	Slug              string  `json:"slug"`
 	Rating            float64 `json:"rating"`
@@ -136,6 +143,12 @@ func (s *Store) AddCompanies(companies []Company) error {
 	)
 }
 
+func (s *Store) AddPlatforms(platformList []Platform) error {
+	return s.insertAll("INSERT INTO platforms (id, name, slug) VALUES ($1, $2, $3)",
+		platformList,
+		func(p Platform) []any { return []any{p.ID, p.Name, p.Slug} })
+}
+
 func (s *Store) AddInvolvedCompanies(InvolvedCompaniesList []InvolvedCompany) error {
 	return s.insertAll("INSERT INTO involved_companies (game_id, company_id, developer, publisher, porting) VALUES ($1, $2, $3, $4, $5)",
 		InvolvedCompaniesList,
@@ -172,4 +185,10 @@ func (s *Store) AddGameArtwork(games []Game) error {
 	return s.addLinks(
 		"INSERT INTO game_artwork (game_id, artwork_id) VALUES ($1, $2)",
 		games, func(g Game) []int64 { return g.Artworks })
+}
+
+func (s *Store) AddGamePlatform(games []Game) error {
+	return s.addLinks(
+		"INSERT INTO game_platform (game_id, platform_id) VALUES ($1, $2)",
+		games, func(g Game) []int64 { return g.Platforms })
 }

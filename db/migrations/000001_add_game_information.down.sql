@@ -5,3 +5,5 @@ DROP TABLE games;
 DROP TABLE companies;
 DROP TABLE genres;
 DROP TABLE artworks;
+DROP TABLE platforms;
+DROP TABLE game_platform;

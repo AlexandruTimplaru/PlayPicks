@@ -64,7 +64,7 @@ func mergeInvolvedCompanies(list []InvolvedCompany) []InvolvedCompany {
 
 func CollectData(client *IGDBClient) error {
 	fmt.Println("CollectData: fetching games")
-	gameList, err := client.BulkFetch[Game]("games", "fields id, name, slug, cover, artworks, screenshots, genres, involved_companies, rating, first_release_date; where version_parent = null & parent_game = null & rating_count > 0; sort rating_count desc;", 10000)
+	gameList, err := client.BulkFetch[Game]("games", "fields id, name, slug, cover, artworks, screenshots, genres, involved_companies, platforms,rating, first_release_date; where version_parent = null & parent_game = null & rating_count > 0; sort rating_count desc;", 10000)
 	if err != nil {
 		return err
 	}
@@ -87,6 +87,13 @@ func CollectData(client *IGDBClient) error {
 	fmt.Println("CollectData: fetching companies")
 	companiesIDs := collectIDs(involvedCompanyList, func(ic InvolvedCompany) []int64 { return []int64{ic.Company} })
 	companiyList, err := client.FetchIds[Company]("companies", "id, name, slug", companiesIDs)
+	if err != nil {
+		return err
+	}
+
+	fmt.Println("CollectData: fetching platforms")
+	platformIDs := collectIDs(gameList, func(g Game) []int64 { return g.Platforms })
+	platformList, err := client.FetchIds[Platform]("platforms", "id, name, slug", platformIDs)
 	if err != nil {
 		return err
 	}
@@ -142,6 +149,14 @@ func CollectData(client *IGDBClient) error {
 	}
 
 	if err := data.AddInvolvedCompanies(involvedCompanyList); err != nil {
+		return err
+	}
+
+	if err := data.AddPlatforms(platformList); err != nil {
+		return err
+	}
+
+	if err := data.AddGamePlatform(gameList); err != nil {
 		return err
 	}
 

@@ -11,6 +11,12 @@ CREATE TABLE genres (
     slug TEXT
 );
 
+CREATE TABLE platforms (
+    id BIGINT PRIMARY KEY,
+    name TEXT,
+    slug TEXT
+);
+
 CREATE TABLE companies (
     id BIGINT PRIMARY KEY,
     name TEXT,
@@ -44,5 +50,11 @@ CREATE TABLE game_genre (
     game_id BIGINT NOT NULL REFERENCES games(id),
     genre_id BIGINT NOT NULL REFERENCES genres(id),
     PRIMARY KEY (game_id, genre_id)
+);
+
+CREATE TABLE game_platform (
+    game_id BIGINT NOT NULL REFERENCES games(id),
+    platform_id BIGINT NOT NULL REFERENCES platforms(id),
+    PRIMARY KEY (game_id, platform_id)
 );
 
