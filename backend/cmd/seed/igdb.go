@@ -79,8 +79,8 @@ func (c *IGDBClient) SendRequest(endpoint, body string) ([]byte, error) {
 
 }
 
-func (c *IGDBClient) FetchAll[T any](endpoint string, bodies []string) ([]T, error) {
-	var out []T
+func (c *IGDBClient) FetchAll(endpoint string, bodies []string) ([]json.RawMessage, error) {
+	var out []json.RawMessage
 	for i, body := range bodies {
 		if i > 0 {
 			time.Sleep(250 * time.Millisecond)
@@ -89,7 +89,7 @@ func (c *IGDBClient) FetchAll[T any](endpoint string, bodies []string) ([]T, err
 		if err != nil {
 			return nil, err
 		}
-		var page []T
+		var page []json.RawMessage
 		if err := json.Unmarshal(raw, &page); err != nil {
 			return nil, fmt.Errorf("%s: %w", endpoint, err)
 		}
@@ -120,10 +120,20 @@ func idBodies(fields string, ids []int64) []string {
 	return bodies
 }
 
-func cached[T any](key string, load func() ([]T, error)) ([]T, error) {
+func decode[T any](raw []json.RawMessage) ([]T, error) {
+	out := make([]T, len(raw))
+	for i, r := range raw {
+		if err := json.Unmarshal(r, &out[i]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func cached(key string, load func() ([]json.RawMessage, error)) ([]json.RawMessage, error) {
 	path := fmt.Sprintf("./cache/requests/%x.json", sha256.Sum256([]byte(key)))
 	if data, err := os.ReadFile(path); err == nil {
-		var out []T
+		var out []json.RawMessage
 		if json.Unmarshal(data, &out) == nil {
 			return out, nil
 		}
@@ -144,12 +154,24 @@ func cached[T any](key string, load func() ([]T, error)) ([]T, error) {
 
 func (c *IGDBClient) BulkFetch[T any](endpoint, query string, n int) ([]T, error) {
 	key := fmt.Sprintf("%s@@%s@@%d", endpoint, query, n)
-	return cached(key, func() ([]T, error) { return c.FetchAll[T](endpoint, pagedBodies(query, n)) })
+	raw, err := cached(key, func() ([]json.RawMessage, error) {
+		return c.FetchAll(endpoint, pagedBodies(query, n))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[T](raw)
 }
 
 func (c *IGDBClient) FetchIds[T any](endpoint, fields string, ids []int64) ([]T, error) {
 	key := fmt.Sprintf("%s@@%s@@%v", endpoint, fields, ids)
-	return cached(key, func() ([]T, error) { return c.FetchAll[T](endpoint, idBodies(fields, ids)) })
+	raw, err := cached(key, func() ([]json.RawMessage, error) {
+		return c.FetchAll(endpoint, idBodies(fields, ids))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[T](raw)
 }
 
 func collectIDs[T any](items []T, ids func(T) []int64) []int64 {
