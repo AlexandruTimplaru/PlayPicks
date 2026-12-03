@@ -1,10 +1,3 @@
-CREATE TABLE artworks (
-    id BIGINT PRIMARY KEY,
-    height INTEGER,
-    width INTEGER,
-    igdb_image_id TEXT
-);
-
 CREATE TABLE genres (
     id BIGINT PRIMARY KEY,
     name TEXT,
@@ -33,6 +26,15 @@ CREATE TABLE games (
     time_to_100 INTEGER
 );
 
+CREATE TABLE game_images (
+    id BIGSERIAL PRIMARY KEY,
+    height INTEGER,
+    width INTEGER,
+    game_id BIGINT REFERENCES games(id),
+    igdb_image_id TEXT,
+    type TEXT
+);
+
 CREATE TABLE involved_companies (
     game_id BIGINT NOT NULL REFERENCES games(id),
     company_id BIGINT NOT NULL REFERENCES companies(id),
@@ -40,12 +42,6 @@ CREATE TABLE involved_companies (
     publisher BOOLEAN NOT NULL DEFAULT FALSE,
     porting BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (game_id, company_id)
-);
-
-CREATE TABLE game_artwork (
-    game_id BIGINT NOT NULL REFERENCES games(id),
-    artwork_id BIGINT NOT NULL REFERENCES artworks(id),
-    PRIMARY KEY (game_id, artwork_id)
 );
 
 CREATE TABLE game_genre (

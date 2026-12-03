@@ -9,10 +9,12 @@ import (
 )
 
 type ImageData struct {
-	ID      int64  `json:"id"`
-	Height  int    `json:"height"`
-	Width   int    `json:"width"`
-	ImageId string `json:"image_id"`
+	ID          int64
+	Height      int    `json:"height"`
+	Width       int    `json:"width"`
+	IGDBImageId string `json:"image_id"`
+	GameID      int64  `json:"game"`
+	Type        string
 }
 
 type Genre struct {
@@ -126,13 +128,6 @@ func (s *Store) AddGames(gameList []Game) error {
 		})
 }
 
-func (s *Store) AddArtworks(artworks []ImageData) error {
-	return s.insertAll("INSERT INTO artworks (id, height, width, igdb_image_id) VALUES ($1, $2, $3, $4)",
-		artworks,
-		func(img ImageData) []any { return []any{img.ID, img.Height, img.Width, img.ImageId} },
-	)
-}
-
 func (s *Store) AddGenres(genres []Genre) error {
 	return s.insertAll("INSERT INTO genres (id, name, slug) VALUES ($1, $2, $3)",
 		genres,
@@ -162,6 +157,15 @@ func (s *Store) AddInvolvedCompanies(InvolvedCompaniesList []InvolvedCompany) er
 	)
 }
 
+func (s *Store) AddGameImages(imageList []ImageData) error {
+	return s.insertAll("INSERT INTO game_images (height, width, game_id, igdb_image_id, type) VALUES ($1, $2, $3, $4, $5)",
+		imageList,
+		func(i ImageData) []any {
+			return []any{i.Height, i.Width, i.GameID, i.IGDBImageId, i.Type}
+		},
+	)
+}
+
 type GameLink struct{ GameID, OtherID int64 }
 
 func links(games []Game, ids func(Game) []int64) []GameLink {
@@ -183,12 +187,6 @@ func (s *Store) AddGameGenre(games []Game) error {
 	return s.addLinks(
 		"INSERT INTO game_genre (game_id, genre_id) VALUES ($1, $2)",
 		games, func(g Game) []int64 { return g.Genres })
-}
-
-func (s *Store) AddGameArtwork(games []Game) error {
-	return s.addLinks(
-		"INSERT INTO game_artwork (game_id, artwork_id) VALUES ($1, $2)",
-		games, func(g Game) []int64 { return g.Artworks })
 }
 
 func (s *Store) AddGamePlatform(games []Game) error {

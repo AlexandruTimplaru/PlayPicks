@@ -62,6 +62,26 @@ func mergeInvolvedCompanies(list []InvolvedCompany) []InvolvedCompany {
 	return merged
 }
 
+func filterImages(images []ImageData, games []Game) []ImageData {
+	valid := make(map[int64]struct{}, len(games))
+	for _, g := range games {
+		valid[g.ID] = struct{}{}
+	}
+	out := make([]ImageData, 0, len(images))
+	dropped := 0
+	for _, img := range images {
+		if _, ok := valid[img.GameID]; !ok {
+			dropped += 1
+			continue
+		}
+		out = append(out, img)
+	}
+	if dropped > 0 {
+		fmt.Printf("dropped %d %s (out of %d) due to no matching game_id\n", dropped, images[0].Type, len(images))
+	}
+	return out
+}
+
 func CollectData(igdb *IGDBClient, kaggle *KaggleClient) error {
 	fmt.Println("CollectData: fetching games")
 	gameList, err := igdb.BulkFetch[Game]("games", "fields id, name, slug, cover, artworks, screenshots, genres, involved_companies, platforms,rating, first_release_date; where version_parent = null & parent_game = null & rating_count > 0; sort rating_count desc;", 10000)
@@ -98,33 +118,35 @@ func CollectData(igdb *IGDBClient, kaggle *KaggleClient) error {
 		return err
 	}
 
+	fmt.Println("CollectData: fetching screenshots")
+	screenshotIDs := collectIDs(gameList, func(g Game) []int64 { return g.Screenshots })
+	screenshotList, err := igdb.FetchIds[ImageData]("screenshots", "*", screenshotIDs)
+	if err != nil {
+		return err
+	}
+	for i := range screenshotList {
+		screenshotList[i].Type = "screenshot"
+	}
+
+	fmt.Println("CollectData: fetching game covers")
+	coverIDs := collectIDs(gameList, func(g Game) []int64 { return []int64{g.Cover} })
+	coverList, err := igdb.FetchIds[ImageData]("covers", "*", coverIDs)
+	if err != nil {
+		return err
+	}
+	for i := range coverList {
+		coverList[i].Type = "cover"
+	}
+
 	fmt.Println("CollectData: fetching artworks")
 	artworksIDs := collectIDs(gameList, func(g Game) []int64 { return g.Artworks })
 	artworksList, err := igdb.FetchIds[ImageData]("artworks", "*", artworksIDs)
 	if err != nil {
 		return err
 	}
-
-	// check that all artworks in Games actually exist
-	known := make(map[int64]struct{}, len(artworksList))
-	for _, a := range artworksList {
-		known[a.ID] = struct{}{}
+	for i := range artworksList {
+		artworksList[i].Type = "artwork"
 	}
-
-	missing := 0
-	for i := range gameList {
-		kept := gameList[i].Artworks[:0]
-		for _, id := range gameList[i].Artworks {
-			if _, ok := known[id]; ok {
-				kept = append(kept, id)
-			} else {
-				missing++
-				fmt.Printf("game %d references unknown artwork %d\n", gameList[i].ID, id)
-			}
-		}
-		gameList[i].Artworks = kept
-	}
-	fmt.Printf("CollectData: dropped %d artwork references\n", missing)
 
 	fmt.Println("CollectData: Adding Game completion data")
 	AddCompletionData(kaggle, gameList)
@@ -164,11 +186,18 @@ func CollectData(igdb *IGDBClient, kaggle *KaggleClient) error {
 		return err
 	}
 
-	if err := data.AddArtworks(artworksList); err != nil {
+	fmt.Println("adding screenshots")
+	if err := data.AddGameImages(filterImages(screenshotList, gameList)); err != nil {
 		return err
 	}
 
-	if err := data.AddGameArtwork(gameList); err != nil {
+	fmt.Println("adding covers")
+	if err := data.AddGameImages(filterImages(coverList, gameList)); err != nil {
+		return err
+	}
+
+	fmt.Println("adding artworks")
+	if err := data.AddGameImages(filterImages(artworksList, gameList)); err != nil {
 		return err
 	}
 
@@ -185,6 +214,6 @@ func main() {
 		log.Fatal(err)
 	}
 
-	//interactive(&IGDBClient)
+	// interactive(&IGDBClient)
 
 }
