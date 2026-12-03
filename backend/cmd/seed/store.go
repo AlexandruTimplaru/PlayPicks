@@ -55,6 +55,8 @@ type Game struct {
 	Slug              string  `json:"slug"`
 	Rating            float64 `json:"rating"`
 	ReleaseDate       int64   `json:"first_release_date"`
+	TimeToBeat        *int
+	TimeTo100Percent  *int
 }
 
 type Store struct {
@@ -117,9 +119,11 @@ func (s *Store) insertAll[T any](query string, items []T, args func(T) []any) er
 
 func (s *Store) AddGames(gameList []Game) error {
 	return s.insertAll(
-		"INSERT INTO games (id, name, slug, igdb_rating, release_date) VALUES ($1, $2, $3, $4, $5)",
+		"INSERT INTO games (id, name, slug, igdb_rating, release_date, time_to_beat, time_to_100) VALUES ($1, $2, $3, $4, $5, $6, $7)",
 		gameList,
-		func(g Game) []any { return []any{g.ID, g.Name, g.Slug, g.Rating, g.ReleaseDate} })
+		func(g Game) []any {
+			return []any{g.ID, g.Name, g.Slug, g.Rating, g.ReleaseDate, g.TimeToBeat, g.TimeTo100Percent}
+		})
 }
 
 func (s *Store) AddArtworks(artworks []ImageData) error {

@@ -28,7 +28,9 @@ CREATE TABLE games (
     name TEXT NOT NULL,
     slug TEXT,
     igdb_rating DOUBLE PRECISION,
-    release_date BIGINT
+    release_date BIGINT,
+    time_to_beat INTEGER,
+    time_to_100 INTEGER
 );
 
 CREATE TABLE involved_companies (
