@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	"gorm.io/gorm"
 )
@@ -32,6 +33,10 @@ type Game struct {
 	ReleaseDate *int64   `gorm:"column:release_date" json:"release_date"`
 	TimeToBeat  *int     `gorm:"column:time_to_beat" json:"time_to_beat"`
 	TimeTo100   *int     `gorm:"column:time_to_100" json:"time_to_100"`
+	Screenshots []int64  `gorm:"-" json:"screenshots,omitempty"`
+	Artworks    []int64  `gorm:"-" json:"artworks,omitempty"`
+	Cover       *int64   `gorm:"-" json:"cover"`
+	Genres      []int64  `gorm:"-" json:"genres,omitempty"`
 }
 
 func (r *GameRepository) List(c context.Context, params GameQueryParameters) ([]Game, error) {
@@ -63,7 +68,7 @@ func (r *GameRepository) List(c context.Context, params GameQueryParameters) ([]
 	case "time_to_100-desc":
 		query = query.Order("time_to_100 DESC NULLS LAST")
 	}
-	query.Order("id ASC")
+	query = query.Order("id ASC")
 
 	var games []Game
 	tx := query.Limit(params.Limit).Offset(params.Offset).Find(&games)
@@ -82,6 +87,16 @@ func (r *GameRepository) GetByID(c context.Context, id int64) (Game, error) {
 	} else if tx.Error != nil {
 		return Game{}, tx.Error
 	}
+	var covers []int64
+	tx = r.db.WithContext(c).Table("game_images").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Where("type = 'cover'").Pluck("id", &covers)
+	if tx.Error == nil {
+		if len(covers) >= 1 {
+			game.Cover = &covers[0]
+		}
+	}
 
+	tx = r.db.WithContext(c).Table("game_images").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Where("type = 'screenshot'").Pluck("id", &game.Screenshots)
+	tx = r.db.WithContext(c).Table("game_images").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Where("type = 'artworks'").Pluck("id", &game.Artworks)
+	tx = r.db.WithContext(c).Table("game_genre").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Pluck("genre_id", &game.Genres)
 	return game, nil
 }
