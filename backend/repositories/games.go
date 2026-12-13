@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type GameRepository struct {
@@ -50,36 +52,43 @@ type InvolvedCompany struct {
 	Porting   bool
 }
 
+var gameSortOptions = map[string]string{
+	"name-asc":          "name ASC",
+	"name-desc":         "name DESC",
+	"rating-asc":        "igdb_rating ASC NULLS LAST",
+	"rating-desc":       "igdb_rating DESC NULLS LAST",
+	"release_date-asc":  "release_date ASC NULLS LAST",
+	"release_date-desc": "release_date DESC NULLS LAST",
+	"time_to_beat-asc":  "time_to_beat ASC NULLS LAST",
+	"time_to_beat-desc": "time_to_beat DESC NULLS LAST",
+	"time_to_100-asc":   "time_to_100 ASC NULLS LAST",
+	"time_to_100-desc":  "time_to_100 DESC NULLS LAST",
+}
+
+var EscapeILIKEReplacer = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 func (r *GameRepository) List(c context.Context, params GameQueryParameters) ([]Game, error) {
 	query := r.db.WithContext(c).Model(&Game{})
 
 	if params.Search != "" {
-		query = query.Where("name ILIKE ?", "%"+params.Search+"%")
+		query = query.Where("name ILIKE ? OR ? <% name",
+			"%"+EscapeILIKEReplacer.Replace(params.Search)+"%",
+			params.Search)
 	}
 
-	switch params.Sort {
-	case "name-asc":
-		query = query.Order("name ASC")
-	case "name-desc":
-		query = query.Order("name DESC")
-	case "rating-asc":
-		query = query.Order("igdb_rating ASC NULLS LAST")
-	case "rating-desc":
-		query = query.Order("igdb_rating DESC NULLS LAST")
-	case "release_date-asc":
-		query = query.Order("release_date ASC NULLS LAST")
-	case "release_date-desc":
-		query = query.Order("release_date DESC NULLS LAST")
-	case "time_to_beat-asc":
-		query = query.Order("time_to_beat ASC NULLS LAST")
-	case "time_to_beat-desc":
-		query = query.Order("time_to_beat DESC NULLS LAST")
-	case "time_to_100-asc":
-		query = query.Order("time_to_100 ASC NULLS LAST")
-	case "time_to_100-desc":
-		query = query.Order("time_to_100 DESC NULLS LAST")
+	if sort, ok := gameSortOptions[params.Sort]; ok {
+		query = query.Order(sort).Order("id ASC")
+	} else if params.Search != "" {
+		query = query.Clauses(clause.OrderBy{
+			Expression: clause.Expr{
+				SQL:                "word_similarity(?, name) DESC, id ASC",
+				Vars:               []interface{}{params.Search},
+				WithoutParentheses: true,
+			},
+		})
+	} else {
+		query = query.Order("id ASC")
 	}
-	query = query.Order("id ASC")
 
 	var games []Game
 	tx := query.Limit(params.Limit).Offset(params.Offset).Find(&games)
