@@ -37,6 +37,17 @@ type Game struct {
 	Artworks    []int64  `gorm:"-" json:"artworks,omitempty"`
 	Cover       *int64   `gorm:"-" json:"cover"`
 	Genres      []int64  `gorm:"-" json:"genres,omitempty"`
+	Platforms   []int64  `gorm:"-" json:"platforms,omitempty"`
+	Developers  []int64  `gorm:"-" json:"developers,omitempty"`
+	Publishers  []int64  `gorm:"-" json:"publishers,omitempty"`
+	Porting     []int64  `gorm:"-" json:"porting,omitempty"`
+}
+
+type InvolvedCompany struct {
+	CompanyID int64
+	Developer bool
+	Publisher bool
+	Porting   bool
 }
 
 func (r *GameRepository) List(c context.Context, params GameQueryParameters) ([]Game, error) {
@@ -98,5 +109,25 @@ func (r *GameRepository) GetByID(c context.Context, id int64) (Game, error) {
 	tx = r.db.WithContext(c).Table("game_images").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Where("type = 'screenshot'").Pluck("id", &game.Screenshots)
 	tx = r.db.WithContext(c).Table("game_images").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Where("type = 'artworks'").Pluck("id", &game.Artworks)
 	tx = r.db.WithContext(c).Table("game_genre").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Pluck("genre_id", &game.Genres)
+	tx = r.db.WithContext(c).Table("game_platform").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Pluck("platform_id", &game.Platforms)
+
+	var companies []InvolvedCompany
+	tx = r.db.WithContext(c).
+		Model(&InvolvedCompany{}).
+		Select("company_id, developer, publisher, porting").
+		Where("game_id = ?", game.ID).
+		Find(&companies)
+	for _, ic := range companies {
+		if ic.Developer {
+			game.Developers = append(game.Developers, ic.CompanyID)
+		}
+		if ic.Publisher {
+			game.Publishers = append(game.Publishers, ic.CompanyID)
+		}
+		if ic.Porting {
+			game.Porting = append(game.Porting, ic.CompanyID)
+		}
+	}
+
 	return game, nil
 }

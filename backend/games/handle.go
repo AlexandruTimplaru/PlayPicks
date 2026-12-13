@@ -1,6 +1,8 @@
 package games
 
 import (
+	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -11,7 +13,9 @@ import (
 
 var repo *repositories.GameRepository
 
-func query(c *gin.Context) {
+var internalError = gin.H{"error": "internal server error"}
+
+func queryGames(c *gin.Context) {
 	offset, err := strconv.Atoi(c.DefaultQuery("offset", "0"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input for offset"})
@@ -41,13 +45,13 @@ func query(c *gin.Context) {
 	})
 	if err != nil {
 		log.Print(err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		c.JSON(http.StatusInternalServerError, internalError)
 		return
 	}
 	c.JSON(http.StatusOK, games)
 }
 
-func get(c *gin.Context) {
+func getGame(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid input for id"})
@@ -59,8 +63,41 @@ func get(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "game not found"})
 		return
 	} else if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		c.JSON(http.StatusInternalServerError, internalError)
+		return
 	}
 
 	c.JSON(http.StatusOK, game)
+}
+
+type IDsQuery struct {
+	IDs []int64 `form:"id" binding:"required,min=1,max=100"`
+}
+
+func simpleIDQuery[T any](c *gin.Context, listFn func(c context.Context, ids []int64) ([]T, error)) {
+	var q IDsQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid query format"})
+		return
+	}
+
+	items, err := listFn(c.Request.Context(), q.IDs)
+	if err != nil {
+		fmt.Println(err)
+		c.JSON(http.StatusInternalServerError, internalError)
+		return
+	}
+
+	c.JSON(http.StatusOK, items)
+}
+func queryGenres(c *gin.Context) {
+	simpleIDQuery(c, repo.ListGenres)
+}
+
+func queryCompanies(c *gin.Context) {
+	simpleIDQuery(c, repo.ListCompanies)
+}
+
+func queryPlatforms(c *gin.Context) {
+	simpleIDQuery(c, repo.ListPlatforms)
 }
