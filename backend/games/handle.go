@@ -101,3 +101,7 @@ func queryCompanies(c *gin.Context) {
 func queryPlatforms(c *gin.Context) {
 	simpleIDQuery(c, repo.ListPlatforms)
 }
+
+func queryGameImages(c *gin.Context) {
+	simpleIDQuery(c, repo.ListGameImages)
+}

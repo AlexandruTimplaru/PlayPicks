@@ -13,4 +13,5 @@ func Init(api *gin.RouterGroup, repository *repositories.GameRepository) {
 	api.GET("/games/platforms", queryPlatforms)
 	api.GET("/games/companies", queryCompanies)
 	api.GET("/games/genres", queryGenres)
+	api.GET("/games/images", queryGameImages)
 }
