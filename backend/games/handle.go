@@ -32,8 +32,8 @@ func queryGames(c *gin.Context) {
 		return
 	}
 
-	if limit < 0 || limit > 2000 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "limit not in range (0-2000)"})
+	if limit < 1 || limit > 2000 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "limit not in range (1-2000)"})
 		return
 	}
 
