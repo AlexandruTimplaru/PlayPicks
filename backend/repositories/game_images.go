@@ -8,10 +8,10 @@ import (
 
 type GameImage struct {
 	ID          int64  `gorm:"primaryKey" json:"id"`
-	Height      int    `json:"height"`
-	Width       int    `json:"width"`
+	Height      *int   `json:"height"`
+	Width       *int   `json:"width"`
 	GameID      int64  `json:"game_id"`
-	IGDBImageID string `json:"igdb_mage_id"`
+	IGDBImageID string `gorm:"column:igdb_image_id" json:"igdb_image_id"`
 	Type        string `json:"type"`
 }
 

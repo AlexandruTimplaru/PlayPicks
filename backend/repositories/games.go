@@ -28,21 +28,21 @@ type GameQueryParameters struct {
 }
 
 type Game struct {
-	ID          int64    `gorm:"primaryKey" json:"id"`
-	Name        string   `json:"name"`
-	Slug        *string  `json:"slug"`
-	IGDBRating  *float64 `gorm:"column:igdb_rating" json:"igdb_rating"`
-	ReleaseDate *int64   `gorm:"column:release_date" json:"release_date"`
-	TimeToBeat  *int     `gorm:"column:time_to_beat" json:"time_to_beat"`
-	TimeTo100   *int     `gorm:"column:time_to_100" json:"time_to_100"`
-	Screenshots []int64  `gorm:"-" json:"screenshots,omitempty"`
-	Artworks    []int64  `gorm:"-" json:"artworks,omitempty"`
-	Cover       *int64   `gorm:"-" json:"cover"`
-	Genres      []int64  `gorm:"-" json:"genres,omitempty"`
-	Platforms   []int64  `gorm:"-" json:"platforms,omitempty"`
-	Developers  []int64  `gorm:"-" json:"developers,omitempty"`
-	Publishers  []int64  `gorm:"-" json:"publishers,omitempty"`
-	Porting     []int64  `gorm:"-" json:"porting,omitempty"`
+	ID          int64      `gorm:"primaryKey" json:"id"`
+	Name        string     `json:"name"`
+	Slug        *string    `json:"slug"`
+	IGDBRating  *float64   `gorm:"column:igdb_rating" json:"igdb_rating"`
+	ReleaseDate *int64     `gorm:"column:release_date" json:"release_date"`
+	TimeToBeat  *int       `gorm:"column:time_to_beat" json:"time_to_beat"`
+	TimeTo100   *int       `gorm:"column:time_to_100" json:"time_to_100"`
+	Cover       *GameImage `gorm:"foreignKey:GameID;references:ID" json:"cover"`
+	Screenshots []int64    `gorm:"-" json:"screenshots,omitempty"`
+	Artworks    []int64    `gorm:"-" json:"artworks,omitempty"`
+	Genres      []int64    `gorm:"-" json:"genres,omitempty"`
+	Platforms   []int64    `gorm:"-" json:"platforms,omitempty"`
+	Developers  []int64    `gorm:"-" json:"developers,omitempty"`
+	Publishers  []int64    `gorm:"-" json:"publishers,omitempty"`
+	Porting     []int64    `gorm:"-" json:"porting,omitempty"`
 }
 
 type InvolvedCompany struct {
@@ -68,7 +68,7 @@ var gameSortOptions = map[string]string{
 var EscapeILIKEReplacer = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func (r *GameRepository) List(c context.Context, params GameQueryParameters) ([]Game, error) {
-	query := r.db.WithContext(c).Model(&Game{})
+	query := r.db.WithContext(c).Joins("Cover", r.db.Where(&GameImage{Type: "cover"})).Model(&Game{})
 
 	if params.Search != "" {
 		query = query.Where("name ILIKE ? OR ? <% name",
@@ -101,18 +101,11 @@ func (r *GameRepository) List(c context.Context, params GameQueryParameters) ([]
 
 func (r *GameRepository) GetByID(c context.Context, id int64) (Game, error) {
 	var game Game
-	tx := r.db.WithContext(c).First(&game, id)
+	tx := r.db.WithContext(c).Joins("Cover", r.db.Where(&GameImage{Type: "cover"})).First(&game, id)
 	if tx.Error == gorm.ErrRecordNotFound {
 		return Game{}, ErrNotFound
 	} else if tx.Error != nil {
 		return Game{}, tx.Error
-	}
-	var covers []int64
-	tx = r.db.WithContext(c).Table("game_images").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Where("type = 'cover'").Pluck("id", &covers)
-	if tx.Error == nil {
-		if len(covers) >= 1 {
-			game.Cover = &covers[0]
-		}
 	}
 
 	tx = r.db.WithContext(c).Table("game_images").Where("game_id = ?", strconv.FormatInt(game.ID, 10)).Where("type = 'screenshot'").Pluck("id", &game.Screenshots)

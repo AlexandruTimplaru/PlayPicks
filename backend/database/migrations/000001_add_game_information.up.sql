@@ -35,6 +35,8 @@ CREATE TABLE game_images (
     type TEXT
 );
 
+CREATE UNIQUE INDEX one_cover_per_game ON game_images (game_id) WHERE type = 'cover';
+
 CREATE TABLE involved_companies (
     game_id BIGINT NOT NULL REFERENCES games(id),
     company_id BIGINT NOT NULL REFERENCES companies(id),
