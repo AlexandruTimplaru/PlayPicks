@@ -118,7 +118,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 
 func (h *AuthHandler) setAuthCookies(c *gin.Context, accessToken, refreshToken string) {
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie("AuccessToken", accessToken, int(services.AccessToken.Seconds()), "/", "", h.cookieSecure, true)
+	c.SetCookie("AccessToken", accessToken, int(services.AccessToken.Seconds()), "/", "", h.cookieSecure, true)
 	c.SetCookie("RefreshToken", refreshToken, int(services.RefreshToken.Seconds()), "/api", "", h.cookieSecure, true)
 }
 
